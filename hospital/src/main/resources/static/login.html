@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Sign in | NEXUS CARE</title><link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body class="auth-page">
+ <section class="auth-brand">
+  <div class="brand"><span class="brand-mark">N</span><span>NEXUS <b style="color:var(--cyan)">CARE</b></span></div>
+  <div><h1>Hospital operations,<br>commanded clearly.</h1><p>A secure command center for appointments, clinical records, patients and hospital billing.</p></div>
+  <div class="brand-sub" style="margin:0">Smart Hospital Intelligence</div>
+ </section>
+ <main class="auth-panel">
+  <section class="login-card" aria-labelledby="login-heading">
+   <div class="brand"><span class="brand-mark">N</span><span>NEXUS <b style="color:var(--cyan)">CARE</b></span></div>
+   <h1 id="login-heading">Welcome back</h1><p class="lede">Sign in to your NEXUS CARE workspace.</p>
+   <form id="login-form" novalidate>
+    <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" id="password-toggle" aria-label="Show password">◎</button></div></div>
+    <button id="submit" class="btn" type="submit">Sign in</button>
+    <div id="error" class="login-error" role="alert"></div>
+   </form>
+   <details class="demo"><summary>Development accounts</summary><div style="margin-top:8px">admin / Admin@123<br>reception / Reception@123<br>doctor1 / Doctor@123<br>patient1 / Patient@123</div></details>
+  </section>
+ </main>
+ <script src="/assets/js/api.js"></script>
+ <script>
+ document.getElementById("password-toggle").addEventListener("click",()=>{
+  const password=document.getElementById("password"),show=password.type==="password";
+  password.type=show?"text":"password";document.getElementById("password-toggle").textContent=show?"●":"◎";document.getElementById("password-toggle").setAttribute("aria-label",show?"Hide password":"Show password");
+ });
+ document.getElementById("login-form").addEventListener("submit",async event=>{
+  event.preventDefault();const button=document.getElementById("submit"),error=document.getElementById("error"),username=document.getElementById("username"),password=document.getElementById("password");
+  error.textContent="";
+  if(!username.value.trim()||!password.value){error.textContent="Enter both username and password.";(!username.value.trim()?username:password).focus();return}
+  button.disabled=true;button.textContent="Signing in...";
+  try{const result=await Api.post("/api/auth/login",{username:username.value.trim(),password:password.value});const destinations={ADMIN:"/admin.html",RECEPTIONIST:"/receptionist.html",DOCTOR:"/doctor.html",PATIENT:"/patient.html"};window.location.replace(destinations[result.role]||"/login.html")}
+  catch(reason){error.textContent=reason.message||"Sign-in failed.";button.disabled=false;button.textContent="Sign in"}
+ });
+ </script>
+</body>
+</html>

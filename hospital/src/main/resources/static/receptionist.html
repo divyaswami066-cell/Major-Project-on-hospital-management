@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reception | Nexus Care</title><link rel="stylesheet" href="/assets/css/style.css"></head><body data-page="dashboard"><script src="/assets/js/api.js"></script><script src="/assets/js/auth.js"></script><script src="/assets/js/app.js"></script><script>
+(async()=>{
+ const me=await requireRole(["RECEPTIONIST"]);if(!me)return;
+ shell("Reception workspace","<div class=\"cards\"><article class=\"card\"><h3>Patients</h3><strong><a href='/patients.html'>Manage</a></strong></article><article class=\"card\"><h3>Appointments</h3><strong><a href='/appointments.html'>Schedule</a></strong></article><article class=\"card\"><h3>Doctors</h3><strong><a href='/doctors.html'>View</a></strong></article><article class=\"card\"><h3>Payments</h3><strong><a href='/payments.html'>Track</a></strong></article></div><section class=\"panel\"><h2>Today's appointments</h2><div id=\"today\"></div></section>");
+ try{const r=await Api.get("/api/dashboard/today-appointments");document.getElementById("today").innerHTML=table(["Patient","Doctor","Time","Status"],r.map(x=>[x.patientName,x.doctorName,x.appointmentTime,x.status]))}catch(e){document.getElementById("today").innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}
+})();
+</script></body></html>

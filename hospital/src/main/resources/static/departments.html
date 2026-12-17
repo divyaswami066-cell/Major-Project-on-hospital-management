@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Departments | Nexus Care</title><link rel="stylesheet" href="/assets/css/style.css"></head>
+<body data-page="departments">
+<script src="/assets/js/api.js"></script><script src="/assets/js/auth.js"></script><script src="/assets/js/app.js"></script>
+<script>
+(async()=>{
+ const me=await requireRole(["ADMIN","RECEPTIONIST","DOCTOR","PATIENT"]);if(!me)return;
+ shell("Departments",`<section class="panel"><div class="toolbar"><select id="status" class="search"><option value="">All statuses</option><option>ACTIVE</option><option>INACTIVE</option></select><button id="add" class="btn" type="button" ${me.role!=="ADMIN"&&me.role!=="RECEPTIONIST"?"hidden":""}>Add department</button></div><div id="department-list"></div></section>
+ <dialog id="department-dialog"><form id="department-form"><h2 id="department-title">Department</h2><input type="hidden" name="departmentId"><div class="field"><label for="departmentName">Name</label><input id="departmentName" name="departmentName" maxlength="100" required></div><div class="field"><label for="departmentDescription">Description</label><textarea id="departmentDescription" name="description"></textarea></div><div class="field"><label for="floorNumber">Floor</label><input id="floorNumber" name="floorNumber" type="number" min="0"></div><div class="field"><label for="departmentStatus">Status</label><select id="departmentStatus" name="departmentStatus" required><option>ACTIVE</option><option>INACTIVE</option></select></div><div class="form-actions"><button type="button" class="btn-secondary" id="cancel">Cancel</button><button class="btn" type="submit">Save</button></div></form></dialog>
+ <dialog id="department-view"><div id="department-details"></div><div class="form-actions"><button type="button" class="btn-secondary" id="close-view">Close</button></div></dialog>`);
+ const dialog=document.getElementById("department-dialog"),form=document.getElementById("department-form"),view=document.getElementById("department-view");
+ async function load(status=""){
+  try{const all=await Api.get("/api/departments");const rows=status?all.filter(d=>d.departmentStatus===status):all;document.getElementById("department-list").innerHTML=table(["Name","Description","Floor","Status","Actions"],rows.map(d=>{
+   const buttons=`<div class="row-actions"><button type="button" class="table-btn" data-view="${d.departmentId}">View</button>${me.role==="ADMIN"?`<button type="button" class="table-btn" data-edit="${d.departmentId}">Edit</button><button type="button" class="table-btn danger" data-delete="${d.departmentId}">Delete</button>`:""}</div>`;
+   return [d.departmentName,d.description||"",d.floorNumber||"",d.departmentStatus,htmlCell(buttons)];
+  }));
+  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>viewDepartment(Number(b.dataset.view))));
+  document.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editDepartment(Number(b.dataset.edit))));
+  document.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>deleteDepartment(Number(b.dataset.delete),b)));
+  }catch(e){document.getElementById("department-list").innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}
+ }
+ async function viewDepartment(id){try{const d=await Api.get("/api/departments/"+id);document.getElementById("department-details").innerHTML=`<h2>${escapeHtml(d.departmentName)}</h2><div class="detail-grid"><div><strong>ID</strong><br>${d.departmentId}</div><div><strong>Status</strong><br>${escapeHtml(d.departmentStatus)}</div><div><strong>Floor</strong><br>${escapeHtml(d.floorNumber)}</div><div><strong>Description</strong><br>${escapeHtml(d.description||"Not provided")}</div></div>`;view.showModal()}catch(e){toast(e.message)}}
+ async function editDepartment(id){try{const d=await Api.get("/api/departments/"+id);form.reset();form.elements.departmentId.value=d.departmentId;form.elements.departmentName.value=d.departmentName||"";form.elements.description.value=d.description||"";form.elements.floorNumber.value=d.floorNumber||"";form.elements.departmentStatus.value=d.departmentStatus||"ACTIVE";document.getElementById("department-title").textContent="Edit department";dialog.showModal()}catch(e){toast(e.message)}}
+ async function deleteDepartment(id,button){if(!confirm("Delete this department? This action may be rejected if related doctors exist."))return;button.disabled=true;try{await Api.delete("/api/departments/"+id);toast("Department deleted");await load(document.getElementById("status").value)}catch(e){toast(e.message);button.disabled=false}}
+ document.getElementById("status").addEventListener("change",e=>load(e.target.value));
+ document.getElementById("add").addEventListener("click",()=>{form.reset();form.elements.departmentStatus.value="ACTIVE";document.getElementById("department-title").textContent="Add department";dialog.showModal()});
+ document.getElementById("cancel").addEventListener("click",()=>dialog.close());document.getElementById("close-view").addEventListener("click",()=>view.close());
+ form.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));const id=d.departmentId?Number(d.departmentId):null;delete d.departmentId;d.floorNumber=d.floorNumber?Number(d.floorNumber):null;try{if(id)await Api.put("/api/departments/"+id,d);else await Api.post("/api/departments",d);dialog.close();toast(id?"Department updated":"Department created");await load(document.getElementById("status").value)}catch(error){toast(error.message)}});
+ load();
+})();
+</script></body></html>

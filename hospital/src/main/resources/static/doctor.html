@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doctor | Nexus Care</title><link rel="stylesheet" href="/assets/css/style.css"></head><body data-page="dashboard"><script src="/assets/js/api.js"></script><script src="/assets/js/auth.js"></script><script src="/assets/js/app.js"></script><script>
+(async()=>{
+ const me=await requireRole(["DOCTOR"]);if(!me)return;
+ shell("Doctor workspace","<div id=\"doctor-cards\" class=\"cards\"></div><section class=\"panel\"><h2>My assigned appointments</h2><div id=\"list\"></div></section>");
+ try{const [appointments,records]=await Promise.all([Api.get("/api/appointments"),Api.get("/api/medical-records")]);const today=appointments.filter(a=>a.appointmentDate===new Date().toLocaleDateString("en-CA"));document.getElementById("doctor-cards").innerHTML=`<article class="card"><h3>Assigned appointments</h3><strong>${appointments.length}</strong></article><article class="card"><h3>Today</h3><strong>${today.length}</strong></article><article class="card"><h3>Consultation records</h3><strong>${records.length}</strong></article>`;
+ document.getElementById("list").innerHTML=table(["Patient","Date","Time","Reason","Status"],appointments.map(a=>[a.patientName,a.appointmentDate,a.appointmentTime,a.reason,a.status]));
+ }catch(e){document.getElementById("list").innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}
+})();
+</script></body></html>

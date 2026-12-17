@@ -1,0 +1,47 @@
+
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin | Nexus Care</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body data-page="dashboard">
+
+<script src="/assets/js/api.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/app.js"></script>
+
+<script>
+(async()=>{
+ const me=await requireRole(["ADMIN"]);if(!me)return;
+ shell("Executive overview",
+  '<div id="cards" class="cards"></div>'+
+  '<section class="panel chart-grid"><article><h2>Appointment load</h2><canvas id="appointment-chart" height="180"></canvas></article><article><h2>Revenue overview</h2><canvas id="revenue-chart" height="180"></canvas></article></section>'+
+  '<section class="panel"><h2>Today’s appointments</h2><div id="today"></div></section>');
+ try{
+  const [summary,today,revenue]=await Promise.all([Api.get("/api/dashboard/summary"),Api.get("/api/dashboard/today-appointments"),Api.get("/api/dashboard/revenue")]);
+  const cards=[
+   ["Departments",summary.totalDepartments??0],["Doctors",summary.totalDoctors??0],
+   ["Patients",summary.totalPatients??0],["Today’s appointments",summary.todayAppointments??0],
+   ["Pending appointments",summary.pendingAppointments??0],["Pending payments",summary.pendingPayments??0],
+   ["Collected revenue","₹"+Number(summary.collectedRevenue||0).toLocaleString("en-IN")]
+  ];
+  document.getElementById("cards").innerHTML=cards.map(([label,value])=>`<article class="card"><h3>${escapeHtml(label)}</h3><strong>${escapeHtml(value)}</strong></article>`).join("");
+  document.getElementById("today").innerHTML=table(["Patient","Doctor","Time","Status"],today.map(r=>[r.patientName,r.doctorName,r.appointmentTime,r.status]));
+  if(window.Chart){
+   new Chart(document.getElementById("appointment-chart"),{type:"doughnut",data:{labels:["Today","Pending"],datasets:[{data:[summary.todayAppointments||0,summary.pendingAppointments||0],backgroundColor:["#18a999","#91dcca"]}]},options:{plugins:{legend:{position:"bottom"}},cutout:"68%"}});
+   const paid=Number(revenue?.[0]?.paid||0),pending=Number(revenue?.[0]?.pending||0);
+   new Chart(document.getElementById("revenue-chart"),{type:"bar",data:{labels:["Paid","Pending"],datasets:[{data:[paid,pending],backgroundColor:["#18a999","#f0b44c"]}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  }
+ }catch(error){
+  document.getElementById("cards").innerHTML=`<article class="card error-card"><h3>Dashboard unavailable</h3><strong>${escapeHtml(error.message)}</strong></article>`;
+  document.getElementById("today").innerHTML=`<div class="empty">${escapeHtml(error.message)}</div>`;
+ }
+})();
+</script>
+
+</body>
+</html>

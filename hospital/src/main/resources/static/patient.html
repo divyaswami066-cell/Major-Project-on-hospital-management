@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient | Nexus Care</title><link rel="stylesheet" href="/assets/css/style.css"></head><body data-page="dashboard"><script src="/assets/js/api.js"></script><script src="/assets/js/auth.js"></script><script src="/assets/js/app.js"></script><script>
+(async()=>{
+ const me=await requireRole(["PATIENT"]);if(!me)return;
+ shell("My care","<section class=\"panel\"><h2>My appointments</h2><div id=\"appointments\"></div></section><section class=\"panel\"><h2>My medical records</h2><div id=\"records\"></div></section><section class=\"panel\"><h2>My payments</h2><div id=\"payments\"></div></section>");
+ try{const [a,r,p]=await Promise.all([Api.get(`/api/appointments/patient/${me.patientId}`),Api.get(`/api/medical-records/patient/${me.patientId}`),Api.get(`/api/payments/patient/${me.patientId}`)]);document.getElementById("appointments").innerHTML=table(["Doctor","Date","Time","Status"],a.map(x=>[x.doctorName,x.appointmentDate,x.appointmentTime,x.status]));
+ document.getElementById("records").innerHTML=table(["Date","Diagnosis","Prescription"],r.map(x=>[x.recordDate,x.diagnosis,x.prescription]));
+ document.getElementById("payments").innerHTML=table(["Amount","Method","Status"],p.map(x=>[x.amount,x.paymentMethod,x.paymentStatus]));
+ }catch(e){["appointments","records","payments"].forEach(id=>document.getElementById(id).innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`)}
+})();
+</script></body></html>

@@ -1,0 +1,6 @@
+spring.application.name=nexus-care
+server.port=8081
+spring.datasource.url=jdbc:mysql://localhost:3306/hospital_management_db
+spring.datasource.username=${MYSQL_USERNAME:root}
+spring.datasource.password=${MYSQL_USERPASSWORD:MySQL123}
+spring.jpa.hibernate.ddl-auto=validate
