@@ -1,0 +1,610 @@
+Microsoft Windows [Version 10.0.26200.9711]
+(c) Microsoft Corporation. All rights reserved.
+
+C:\Users\User>cd /d "C:\Program Files\MySQL\MySQL Server 8.0\bin"
+
+C:\Program Files\MySQL\MySQL Server 8.0\bin>mysql -u root -p
+Enter password: ********
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 8
+Server version: 8.0.46 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2026, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> show databases;
++-----------------------+
+| Database              |
++-----------------------+
+| bank_db               |
+| campus_maintenance_db |
+| collegedb             |
+| information_schema    |
+| jdbc_test             |
+| mysql                 |
+| performance_schema    |
+| sakila                |
+| student_management    |
+| sys                   |
+| world                 |
++-----------------------+
+11 rows in set (0.02 sec)
+
+mysql>
+mysql> CREATE DATABASE IF NOT EXISTS hospital_management_db;
+Query OK, 1 row affected (0.01 sec)
+
+mysql>
+mysql> USE hospital_management_db;
+Database changed
+mysql>
+mysql> -- Disable FK checks temporarily for a clean project reset.
+mysql> SET FOREIGN_KEY_CHECKS = 0;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql>
+mysql> DROP TABLE IF EXISTS user_accounts;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS payments;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS medical_records;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS appointments;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS patients;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS doctors;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql> DROP TABLE IF EXISTS departments;
+Query OK, 0 rows affected, 1 warning (0.00 sec)
+
+mysql>
+mysql> SET FOREIGN_KEY_CHECKS = 1;
+Query OK, 0 rows affected (0.00 sec)
+
+mysql>
+mysql> -- =========================================
+mysql> -- 1. DEPARTMENTS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE departments (
+    ->     department_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     department_name VARCHAR(100) NOT NULL UNIQUE,
+    ->     description TEXT,
+    ->     floor_number INT,
+    ->     department_status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    ->     CONSTRAINT chk_department_status
+    ->         CHECK (department_status IN ('ACTIVE', 'INACTIVE'))
+    -> );
+Query OK, 0 rows affected (0.05 sec)
+
+mysql>
+mysql> -- =========================================
+mysql> -- 2. DOCTORS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE doctors (
+    ->     doctor_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     doctor_name VARCHAR(100) NOT NULL,
+    ->     email VARCHAR(100) NOT NULL UNIQUE,
+    ->     phone VARCHAR(15) NOT NULL UNIQUE,
+    ->     specialization VARCHAR(100) NOT NULL,
+    ->     qualification VARCHAR(100),
+    ->     consultation_fee DECIMAL(10,2) NOT NULL,
+    ->     department_id BIGINT NOT NULL,
+    ->     availability_status VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
+    ->
+    ->     CONSTRAINT chk_doctor_fee
+    ->         CHECK (consultation_fee >= 0),
+    ->
+    ->     CONSTRAINT chk_doctor_availability
+    ->         CHECK (availability_status IN ('AVAILABLE', 'UNAVAILABLE')),
+    ->
+    ->     CONSTRAINT fk_doctor_department
+    ->         FOREIGN KEY (department_id)
+    ->         REFERENCES departments(department_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE
+    -> );
+Query OK, 0 rows affected (0.05 sec)
+
+mysql>
+mysql> CREATE INDEX idx_doctor_department
+    -> ON doctors(department_id);
+Query OK, 0 rows affected (0.03 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_doctor_specialization
+    -> ON doctors(specialization);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_doctor_availability
+    -> ON doctors(availability_status);
+Query OK, 0 rows affected (0.03 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- 3. PATIENTS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE patients (
+    ->     patient_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     patient_name VARCHAR(100) NOT NULL,
+    ->     email VARCHAR(100) NOT NULL UNIQUE,
+    ->     phone VARCHAR(15) NOT NULL UNIQUE,
+    ->     date_of_birth DATE NOT NULL,
+    ->     gender VARCHAR(20) NOT NULL,
+    ->     blood_group VARCHAR(5),
+    ->     address VARCHAR(255),
+    ->     registered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    -> );
+Query OK, 0 rows affected (0.03 sec)
+
+mysql>
+mysql> CREATE INDEX idx_patient_name
+    -> ON patients(patient_name);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_patient_phone
+    -> ON patients(phone);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- 4. APPOINTMENTS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE appointments (
+    ->     appointment_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     patient_id BIGINT NOT NULL,
+    ->     doctor_id BIGINT NOT NULL,
+    ->     appointment_date DATE NOT NULL,
+    ->     appointment_time TIME NOT NULL,
+    ->     reason TEXT,
+    ->     status VARCHAR(30) NOT NULL DEFAULT 'BOOKED',
+    ->     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ->
+    ->     CONSTRAINT chk_appointment_status
+    ->         CHECK (status IN (
+    ->             'BOOKED',
+    ->             'CONFIRMED',
+    ->             'COMPLETED',
+    ->             'CANCELLED'
+    ->         )),
+    ->
+    ->     CONSTRAINT fk_appointment_patient
+    ->         FOREIGN KEY (patient_id)
+    ->         REFERENCES patients(patient_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE,
+    ->
+    ->     CONSTRAINT fk_appointment_doctor
+    ->         FOREIGN KEY (doctor_id)
+    ->         REFERENCES doctors(doctor_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql>
+mysql> CREATE INDEX idx_appointment_doctor_slot
+    -> ON appointments(doctor_id, appointment_date, appointment_time);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_appointment_patient
+    -> ON appointments(patient_id);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_appointment_date_status
+    -> ON appointments(appointment_date, status);
+Query OK, 0 rows affected (0.01 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- 5. MEDICAL RECORDS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE medical_records (
+    ->     record_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     patient_id BIGINT NOT NULL,
+    ->     doctor_id BIGINT NOT NULL,
+    ->     appointment_id BIGINT NOT NULL UNIQUE,
+    ->     symptoms TEXT,
+    ->     diagnosis TEXT,
+    ->     prescription TEXT,
+    ->     notes TEXT,
+    ->     record_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ->
+    ->     CONSTRAINT fk_record_patient
+    ->         FOREIGN KEY (patient_id)
+    ->         REFERENCES patients(patient_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE,
+    ->
+    ->     CONSTRAINT fk_record_doctor
+    ->         FOREIGN KEY (doctor_id)
+    ->         REFERENCES doctors(doctor_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE,
+    ->
+    ->     CONSTRAINT fk_record_appointment
+    ->         FOREIGN KEY (appointment_id)
+    ->         REFERENCES appointments(appointment_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql>
+mysql> CREATE INDEX idx_record_patient
+    -> ON medical_records(patient_id);
+Query OK, 0 rows affected (0.03 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_record_doctor
+    -> ON medical_records(doctor_id);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- 6. PAYMENTS
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE payments (
+    ->     payment_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     patient_id BIGINT NOT NULL,
+    ->     appointment_id BIGINT NOT NULL,
+    ->     amount DECIMAL(10,2) NOT NULL,
+    ->     payment_method VARCHAR(30) NOT NULL,
+    ->     payment_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    ->     transaction_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ->
+    ->     CONSTRAINT chk_payment_amount
+    ->         CHECK (amount >= 0),
+    ->
+    ->     CONSTRAINT chk_payment_method
+    ->         CHECK (payment_method IN ('CASH', 'UPI', 'CARD')),
+    ->
+    ->     CONSTRAINT chk_payment_status
+    ->         CHECK (payment_status IN (
+    ->             'PENDING',
+    ->             'PAID',
+    ->             'FAILED',
+    ->             'REFUNDED'
+    ->         )),
+    ->
+    ->     CONSTRAINT fk_payment_patient
+    ->         FOREIGN KEY (patient_id)
+    ->         REFERENCES patients(patient_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE,
+    ->
+    ->     CONSTRAINT fk_payment_appointment
+    ->         FOREIGN KEY (appointment_id)
+    ->         REFERENCES appointments(appointment_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql>
+mysql> CREATE INDEX idx_payment_patient
+    -> ON payments(patient_id);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_payment_appointment
+    -> ON payments(appointment_id);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_payment_status
+    -> ON payments(payment_status);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> CREATE INDEX idx_payment_date
+    -> ON payments(transaction_date);
+Query OK, 0 rows affected (0.02 sec)
+Records: 0  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- 7. USER ACCOUNTS
+mysql> -- Passwords must be BCrypt hashes.
+mysql> -- DataInitializer should create demo accounts.
+mysql> -- =========================================
+mysql>
+mysql> CREATE TABLE user_accounts (
+    ->     user_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ->     username VARCHAR(100) NOT NULL UNIQUE,
+    ->     password_hash VARCHAR(255) NOT NULL,
+    ->     role VARCHAR(30) NOT NULL,
+    ->     patient_id BIGINT UNIQUE NULL,
+    ->     doctor_id BIGINT UNIQUE NULL,
+    ->     enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    ->
+    ->     CONSTRAINT chk_user_role
+    ->         CHECK (role IN (
+    ->             'ADMIN',
+    ->             'RECEPTIONIST',
+    ->             'DOCTOR',
+    ->             'PATIENT'
+    ->         )),
+    ->
+    ->     CONSTRAINT fk_user_patient
+    ->         FOREIGN KEY (patient_id)
+    ->         REFERENCES patients(patient_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE,
+    ->
+    ->     CONSTRAINT fk_user_doctor
+    ->         FOREIGN KEY (doctor_id)
+    ->         REFERENCES doctors(doctor_id)
+    ->         ON DELETE RESTRICT
+    ->         ON UPDATE CASCADE
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE DEPARTMENTS
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO departments
+    -> (department_name, description, floor_number, department_status)
+    -> VALUES
+    -> ('Cardiology', 'Heart and cardiovascular care', 2, 'ACTIVE'),
+    -> ('Neurology', 'Brain and nervous system care', 3, 'ACTIVE'),
+    -> ('Orthopedics', 'Bone and joint care', 1, 'ACTIVE'),
+    -> ('Dermatology', 'Skin and hair care', 2, 'ACTIVE'),
+    -> ('Pediatrics', 'Medical care for children', 4, 'ACTIVE');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE DOCTORS
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO doctors
+    -> (doctor_name, email, phone, specialization,
+    ->  qualification, consultation_fee, department_id, availability_status)
+    -> VALUES
+    -> ('Dr. Arun Kumar', 'arun@hospital.example', '9000000001',
+    ->  'Cardiologist', 'MBBS, MD', 700.00, 1, 'AVAILABLE'),
+    ->
+    -> ('Dr. Meera Rao', 'meera@hospital.example', '9000000002',
+    ->  'Neurologist', 'MBBS, DM', 900.00, 2, 'AVAILABLE'),
+    ->
+    -> ('Dr. Kiran Reddy', 'kiran@hospital.example', '9000000003',
+    ->  'Orthopedic Surgeon', 'MBBS, MS', 800.00, 3, 'AVAILABLE'),
+    ->
+    -> ('Dr. Ananya Shah', 'ananya@hospital.example', '9000000004',
+    ->  'Dermatologist', 'MBBS, MD', 600.00, 4, 'UNAVAILABLE'),
+    ->
+    -> ('Dr. Vivek Nair', 'vivek@hospital.example', '9000000005',
+    ->  'Pediatrician', 'MBBS, MD', 500.00, 5, 'AVAILABLE');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE PATIENTS
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO patients
+    -> (patient_name, email, phone, date_of_birth, gender, blood_group, address)
+    -> VALUES
+    -> ('Rahul Sharma', 'rahul.patient@example.com', '9100000001',
+    ->  '2002-05-15', 'MALE', 'O+', 'Mysuru, Karnataka'),
+    ->
+    -> ('Priya Nair', 'priya.patient@example.com', '9100000002',
+    ->  '1998-08-21', 'FEMALE', 'A+', 'Bengaluru, Karnataka'),
+    ->
+    -> ('Aarav Kumar', 'aarav.patient@example.com', '9100000003',
+    ->  '2010-03-12', 'MALE', 'B+', 'Chennai, Tamil Nadu'),
+    ->
+    -> ('Sneha Rao', 'sneha.patient@example.com', '9100000004',
+    ->  '1995-11-04', 'FEMALE', 'AB+', 'Hyderabad, Telangana'),
+    ->
+    -> ('Rohan Das', 'rohan.patient@example.com', '9100000005',
+    ->  '2000-01-30', 'MALE', 'A-', 'Vijayawada, Andhra Pradesh');
+Query OK, 5 rows affected (0.02 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE APPOINTMENTS
+mysql> -- Historical completed appointments and
+mysql> -- upcoming appointments for dashboard testing.
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO appointments
+    -> (patient_id, doctor_id, appointment_date, appointment_time, reason, status)
+    -> VALUES
+    -> (1, 1, '2026-12-10', '10:00:00',
+    ->  'Routine heart checkup', 'COMPLETED'),
+    ->
+    -> (2, 2, '2026-12-11', '11:00:00',
+    ->  'Neurology follow-up', 'COMPLETED'),
+    ->
+    -> (3, 5, '2026-12-20', '09:30:00',
+    ->  'General pediatric consultation', 'BOOKED'),
+    ->
+    -> (4, 3, '2026-12-20', '10:30:00',
+    ->  'Joint pain consultation', 'CONFIRMED'),
+    ->
+    -> (5, 1, '2026-12-21', '12:00:00',
+    ->  'Cardiology consultation', 'BOOKED');
+Query OK, 5 rows affected (0.00 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE MEDICAL RECORDS
+mysql> -- Fictional demo information only.
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO medical_records
+    -> (patient_id, doctor_id, appointment_id, symptoms,
+    ->  diagnosis, prescription, notes, record_date)
+    -> VALUES
+    -> (1, 1, 1,
+    ->  'Routine follow-up visit',
+    ->  'Demo consultation recorded for testing',
+    ->  'Follow the treating clinician instructions',
+    ->  'Fictional training record; not medical advice',
+    ->  '2026-12-10 10:45:00'),
+    ->
+    -> (2, 2, 2,
+    ->  'Follow-up for recurring headaches',
+    ->  'Demo consultation recorded for testing',
+    ->  'Follow the treating clinician instructions',
+    ->  'Fictional training record; not medical advice',
+    ->  '2026-12-11 11:45:00');
+Query OK, 2 rows affected (0.00 sec)
+Records: 2  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- SAMPLE PAYMENTS
+mysql> -- =========================================
+mysql>
+mysql> INSERT INTO payments
+    -> (patient_id, appointment_id, amount, payment_method,
+    ->  payment_status, transaction_date)
+    -> VALUES
+    -> (1, 1, 700.00, 'UPI', 'PAID', '2026-12-10 10:50:00'),
+    ->
+    -> (2, 2, 900.00, 'CARD', 'PAID', '2026-12-11 11:50:00'),
+    ->
+    -> (3, 3, 500.00, 'CASH', 'PENDING', '2026-12-17 09:00:00'),
+    ->
+    -> (4, 4, 800.00, 'UPI', 'PENDING', '2026-12-17 09:30:00');
+Query OK, 4 rows affected (0.00 sec)
+Records: 4  Duplicates: 0  Warnings: 0
+
+mysql>
+mysql> -- =========================================
+mysql> -- VERIFY DATABASE
+mysql> -- =========================================
+mysql>
+mysql> SHOW TABLES;
++----------------------------------+
+| Tables_in_hospital_management_db |
++----------------------------------+
+| appointments                     |
+| departments                      |
+| doctors                          |
+| medical_records                  |
+| patients                         |
+| payments                         |
+| user_accounts                    |
++----------------------------------+
+7 rows in set (0.01 sec)
+
+mysql>
+mysql> SELECT * FROM departments;
++---------------+-----------------+-------------------------------+--------------+-------------------+
+| department_id | department_name | description                   | floor_number | department_status |
++---------------+-----------------+-------------------------------+--------------+-------------------+
+|             1 | Cardiology      | Heart and cardiovascular care |            2 | ACTIVE            |
+|             2 | Neurology       | Brain and nervous system care |            3 | ACTIVE            |
+|             3 | Orthopedics     | Bone and joint care           |            1 | ACTIVE            |
+|             4 | Dermatology     | Skin and hair care            |            2 | ACTIVE            |
+|             5 | Pediatrics      | Medical care for children     |            4 | ACTIVE            |
++---------------+-----------------+-------------------------------+--------------+-------------------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT * FROM doctors;
++-----------+-----------------+-------------------------+------------+--------------------+---------------+------------------+---------------+---------------------+
+| doctor_id | doctor_name     | email                   | phone      | specialization     | qualification | consultation_fee | department_id | availability_status |
++-----------+-----------------+-------------------------+------------+--------------------+---------------+------------------+---------------+---------------------+
+|         1 | Dr. Arun Kumar  | arun@hospital.example   | 9000000001 | Cardiologist       | MBBS, MD      |           700.00 |             1 | AVAILABLE           |
+|         2 | Dr. Meera Rao   | meera@hospital.example  | 9000000002 | Neurologist        | MBBS, DM      |           900.00 |             2 | AVAILABLE           |
+|         3 | Dr. Kiran Reddy | kiran@hospital.example  | 9000000003 | Orthopedic Surgeon | MBBS, MS      |           800.00 |             3 | AVAILABLE           |
+|         4 | Dr. Ananya Shah | ananya@hospital.example | 9000000004 | Dermatologist      | MBBS, MD      |           600.00 |             4 | UNAVAILABLE         |
+|         5 | Dr. Vivek Nair  | vivek@hospital.example  | 9000000005 | Pediatrician       | MBBS, MD      |           500.00 |             5 | AVAILABLE           |
++-----------+-----------------+-------------------------+------------+--------------------+---------------+------------------+---------------+---------------------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT * FROM patients;
++------------+--------------+---------------------------+------------+---------------+--------+-------------+----------------------------+---------------------+
+| patient_id | patient_name | email                     | phone      | date_of_birth | gender | blood_group | address                    | registered_at       |
++------------+--------------+---------------------------+------------+---------------+--------+-------------+----------------------------+---------------------+
+|          1 | Rahul Sharma | rahul.patient@example.com | 9100000001 | 2002-05-15    | MALE   | O+          | Mysuru, Karnataka          | 2026-12-17 10:59:30 |
+|          2 | Priya Nair   | priya.patient@example.com | 9100000002 | 1998-08-21    | FEMALE | A+          | Bengaluru, Karnataka       | 2026-12-17 10:59:30 |
+|          3 | Aarav Kumar  | aarav.patient@example.com | 9100000003 | 2010-03-12    | MALE   | B+          | Chennai, Tamil Nadu        | 2026-12-17 10:59:30 |
+|          4 | Sneha Rao    | sneha.patient@example.com | 9100000004 | 1995-11-04    | FEMALE | AB+         | Hyderabad, Telangana       | 2026-12-17 10:59:30 |
+|          5 | Rohan Das    | rohan.patient@example.com | 9100000005 | 2000-01-30    | MALE   | A-          | Vijayawada, Andhra Pradesh | 2026-12-17 10:59:30 |
++------------+--------------+---------------------------+------------+---------------+--------+-------------+----------------------------+---------------------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT * FROM appointments;
++----------------+------------+-----------+------------------+------------------+--------------------------------+-----------+---------------------+
+| appointment_id | patient_id | doctor_id | appointment_date | appointment_time | reason                         | status    | created_at          |
++----------------+------------+-----------+------------------+------------------+--------------------------------+-----------+---------------------+
+|              1 |          1 |         1 | 2026-12-10       | 10:00:00         | Routine heart checkup          | COMPLETED | 2026-12-17 10:59:30 |
+|              2 |          2 |         2 | 2026-12-11       | 11:00:00         | Neurology follow-up            | COMPLETED | 2026-12-17 10:59:30 |
+|              3 |          3 |         5 | 2026-12-20       | 09:30:00         | General pediatric consultation | BOOKED    | 2026-12-17 10:59:30 |
+|              4 |          4 |         3 | 2026-12-20       | 10:30:00         | Joint pain consultation        | CONFIRMED | 2026-12-17 10:59:30 |
+|              5 |          5 |         1 | 2026-12-21       | 12:00:00         | Cardiology consultation        | BOOKED    | 2026-12-17 10:59:30 |
++----------------+------------+-----------+------------------+------------------+--------------------------------+-----------+---------------------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT * FROM medical_records;
++-----------+------------+-----------+----------------+-----------------------------------+----------------------------------------+--------------------------------------------+-----------------------------------------------+---------------------+
+| record_id | patient_id | doctor_id | appointment_id | symptoms                          | diagnosis                              | prescription                               | notes                                         | record_date         |
++-----------+------------+-----------+----------------+-----------------------------------+----------------------------------------+--------------------------------------------+-----------------------------------------------+---------------------+
+|         1 |          1 |         1 |              1 | Routine follow-up visit           | Demo consultation recorded for testing | Follow the treating clinician instructions | Fictional training record; not medical advice | 2026-12-10 10:45:00 |
+|         2 |          2 |         2 |              2 | Follow-up for recurring headaches | Demo consultation recorded for testing | Follow the treating clinician instructions | Fictional training record; not medical advice | 2026-12-11 11:45:00 |
++-----------+------------+-----------+----------------+-----------------------------------+----------------------------------------+--------------------------------------------+-----------------------------------------------+---------------------+
+2 rows in set (0.00 sec)
+
+mysql> SELECT * FROM payments;
++------------+------------+----------------+--------+----------------+----------------+---------------------+
+| payment_id | patient_id | appointment_id | amount | payment_method | payment_status | transaction_date    |
++------------+------------+----------------+--------+----------------+----------------+---------------------+
+|          1 |          1 |              1 | 700.00 | UPI            | PAID           | 2026-12-10 10:50:00 |
+|          2 |          2 |              2 | 900.00 | CARD           | PAID           | 2026-12-11 11:50:00 |
+|          3 |          3 |              3 | 500.00 | CASH           | PENDING        | 2026-12-17 09:00:00 |
+|          4 |          4 |              4 | 800.00 | UPI            | PENDING        | 2026-12-17 09:30:00 |
++------------+------------+----------------+--------+----------------+----------------+---------------------+
+4 rows in set (0.00 sec)
+
+mysql> SELECT * FROM user_accounts;
+Empty set (0.00 sec)
+
+mysql> SELECT * FROM user_accounts;
+Empty set (0.00 sec)
+
+mysql> ^A
